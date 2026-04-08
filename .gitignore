@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Runtime data (not committed — generated at runtime)
+data/events/
+data/events.jsonl
+data/screenshots/
+data/flows/
+data/reports/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Build / temp
+dist/
+.tmp/
+*.tmp
+
+# Generated image artifacts (keep only the source SVG)
+flowguard_icon_only_*.png
+flowguard_logo_transparent_*.png
+Gemini_Generated_Image_*.jpg

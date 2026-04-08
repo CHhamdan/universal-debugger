@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowGuard — Inject Agent into Any App</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--bg4:#30363d;
+      --text:#e6edf3;--text2:#8b949e;--text3:#484f58;
+      --accent:#1f6feb;--accent2:#58a6ff;
+      --green:#3fb950;--red:#f85149;--yellow:#d29922;
+      --purple:#bc8cff;--orange:#f78534;--cyan:#79c0ff;
+      --border:#30363d;
+    }
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+    /* ── HERO ── */
+    .hero{
+      background:linear-gradient(135deg,#0d1117 0%,#0d1f3c 50%,#0d1117 100%);
+      border-bottom:1px solid rgba(31,111,235,.2);
+      padding:28px 24px 24px;
+      position:relative;overflow:hidden;
+    }
+    .hero::before{
+      content:'';position:absolute;inset:0;
+      background:radial-gradient(ellipse 60% 80% at 70% 50%,rgba(31,111,235,.08),transparent);
+      pointer-events:none;
+    }
+    .hero-inner{max-width:860px;margin:0 auto;position:relative}
+    .hero-top{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+    .hero-logo{width:40px;height:40px;filter:drop-shadow(0 0 10px rgba(31,111,235,.6));flex-shrink:0}
+    .hero-brand{display:flex;flex-direction:column;gap:2px}
+    .hero-title{
+      font-size:22px;font-weight:800;letter-spacing:-.3px;
+      background:linear-gradient(135deg,#58a6ff,#79c0ff,#a5f3fc);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      line-height:1;
+    }
+    .hero-sub{color:var(--text2);font-size:12px;font-weight:500;letter-spacing:.2px}
+    .hero-desc{color:var(--text2);font-size:13px;margin-bottom:14px;line-height:1.6;max-width:600px}
+    .hero-badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .hbadge{
+      padding:4px 12px;border-radius:20px;font-size:10px;font-weight:700;
+      letter-spacing:.4px;text-transform:uppercase;
+    }
+    .hbadge-blue{background:rgba(31,111,235,.15);border:1px solid rgba(88,166,255,.3);color:#79c0ff}
+    .hbadge-green{background:rgba(63,185,80,.12);border:1px solid rgba(63,185,80,.3);color:#3fb950}
+    .hbadge-orange{background:rgba(247,133,52,.1);border:1px solid rgba(247,133,52,.25);color:#f78534}
+    /* hub status badge */
+    .hub-status{
+      margin-left:auto;display:flex;align-items:center;gap:7px;
+      background:var(--bg2);border:1px solid var(--border);
+      border-radius:20px;padding:5px 14px;font-size:11px;font-weight:600;
+      color:var(--text2);transition:all .3s;flex-shrink:0;
+    }
+    .hub-dot{width:7px;height:7px;border-radius:50%;background:#484f58;transition:background .3s}
+    .hub-status.live{border-color:rgba(63,185,80,.4);background:rgba(63,185,80,.08);color:#3fb950}
+    .hub-status.live .hub-dot{background:#3fb950;animation:pdot 2s infinite}
+    @keyframes pdot{0%{box-shadow:0 0 0 0 rgba(63,185,80,.5)}70%{box-shadow:0 0 0 6px rgba(63,185,80,0)}100%{box-shadow:0 0 0 0 rgba(63,185,80,0)}}
+    /* ── CONTENT AREA ── */
+    .page-body{max-width:860px;margin:0 auto;padding:24px 24px 48px}
+    /* ── TABS ── */
+    .tab-nav{
+      display:flex;gap:3px;flex-wrap:wrap;
+      margin-bottom:20px;
+      background:var(--bg2);border:1px solid var(--border);
+      border-radius:10px;padding:5px;
+    }
+    .tab-btn{
+      padding:7px 16px;font-size:11px;font-weight:700;cursor:pointer;
+      border:1px solid transparent;border-radius:7px;
+      color:var(--text2);background:transparent;transition:all .18s;
+      text-transform:uppercase;letter-spacing:.5px;
+    }
+    .tab-btn:hover{color:var(--text);background:var(--bg3)}
+    .tab-btn.active{color:#fff;background:var(--bg3);border-color:var(--border)}
+    .tab-btn.active.web{color:#58a6ff;border-color:rgba(88,166,255,.4);background:rgba(31,111,235,.1)}
+    .tab-btn.active.android{color:#3fb950;border-color:rgba(63,185,80,.4);background:rgba(63,185,80,.08)}
+    .tab-btn.active.ext{color:#bc8cff;border-color:rgba(188,140,255,.4);background:rgba(102,57,186,.08)}
+    .tab-btn.active.backend{color:#d29922;border-color:rgba(210,153,34,.4);background:rgba(158,106,3,.08)}
+    .tab-btn.active.react{color:#79c0ff;border-color:rgba(121,192,255,.4);background:rgba(79,192,255,.06)}
+    /* PANELS */
+    .tab-panel{display:none}
+    .tab-panel.active{display:block}
+    /* CARDS */
+    .card{
+      background:linear-gradient(135deg,var(--bg2),#131920);
+      border:1px solid var(--border);border-radius:10px;
+      padding:18px 22px;margin-bottom:14px;
+      box-shadow:0 2px 12px rgba(0,0,0,.25);
+      position:relative;overflow:hidden;
+    }
+    .card::before{
+      content:'';position:absolute;top:0;left:0;right:0;height:2px;
+      background:linear-gradient(90deg,transparent,rgba(88,166,255,.3),transparent);
+    }
+    .card.green-accent::before{background:linear-gradient(90deg,transparent,rgba(63,185,80,.4),transparent)}
+    .card.purple-accent::before{background:linear-gradient(90deg,transparent,rgba(188,140,255,.4),transparent)}
+    .card.gold-accent::before{background:linear-gradient(90deg,transparent,rgba(210,153,34,.4),transparent)}
+    .card.cyan-accent::before{background:linear-gradient(90deg,transparent,rgba(121,192,255,.4),transparent)}
+    .card.orange-accent::before{background:linear-gradient(90deg,transparent,rgba(247,133,52,.4),transparent)}
+    .card h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+    .method{display:flex;align-items:flex-start;gap:12px;margin-bottom:18px}
+    .num{
+      background:linear-gradient(135deg,#1f6feb,#1158c7);color:#fff;
+      border-radius:50%;width:24px;height:24px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:11px;font-weight:800;flex-shrink:0;margin-top:1px;
+      box-shadow:0 0 8px rgba(31,111,235,.4);
+    }
+    .num.green{background:linear-gradient(135deg,#238636,#1a6b2a);box-shadow:0 0 8px rgba(63,185,80,.3)}
+    .num.purple{background:linear-gradient(135deg,#6639ba,#4c2889);box-shadow:0 0 8px rgba(102,57,186,.3)}
+    .num.gold{background:linear-gradient(135deg,#9e6a03,#7a5204);box-shadow:0 0 8px rgba(210,153,34,.3)}
+    .method-body h3{font-size:13px;font-weight:600;color:var(--text);margin-bottom:5px}
+    .method-body p{font-size:12px;color:var(--text2);margin-bottom:7px;line-height:1.6}
+    code{font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(121,192,255,.08);border:1px solid rgba(121,192,255,.2);border-radius:4px;padding:2px 6px;color:#79c0ff}
+    /* CODE BLOCKS */
+    .pre-wrapper{position:relative;margin:8px 0}
+    .lang-label{
+      position:absolute;top:0;left:0;
+      font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;
+      color:var(--text3);text-transform:uppercase;letter-spacing:.5px;
+      padding:4px 10px;background:var(--bg3);
+      border-radius:6px 0 6px 0;border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+    }
+    pre{
+      font-family:'JetBrains Mono',monospace;font-size:11px;
+      background:#010409;border:1px solid rgba(48,54,61,.8);
+      border-radius:8px;padding:14px 12px 12px;padding-top:28px;
+      color:var(--text);overflow-x:auto;margin:0;white-space:pre;
+      line-height:1.6;
+      box-shadow:inset 0 1px 4px rgba(0,0,0,.4);
+    }
+    pre:has(+.copy-btn){padding-top:10px}
+    .copy-btn{
+      position:absolute;top:8px;right:8px;
+      font-size:9px;font-weight:700;background:var(--bg3);
+      border:1px solid var(--border);color:var(--text2);
+      border-radius:5px;padding:3px 10px;cursor:pointer;
+      transition:all .15s;z-index:1;letter-spacing:.3px;
+    }
+    .copy-btn:hover{border-color:var(--accent2);color:var(--accent2);background:rgba(88,166,255,.08)}
+    /* BADGES */
+    .badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700;letter-spacing:.3px}
+    .badge-web{background:rgba(31,111,235,.12);border:1px solid rgba(88,166,255,.25);color:#58a6ff}
+    .badge-android{background:rgba(35,134,54,.12);border:1px solid rgba(63,185,80,.25);color:#3fb950}
+    .badge-ext{background:rgba(102,57,186,.12);border:1px solid rgba(188,140,255,.25);color:#bc8cff}
+    .badge-backend{background:rgba(158,106,3,.12);border:1px solid rgba(210,153,34,.25);color:#d29922}
+    .badge-react{background:rgba(121,192,255,.1);border:1px solid rgba(121,192,255,.25);color:#79c0ff}
+    .badge-any{background:rgba(247,133,52,.1);border:1px solid rgba(247,133,52,.25);color:#f78534}
+    /* ALERTS */
+    .tip{background:rgba(35,134,54,.08);border:1px solid rgba(63,185,80,.25);border-radius:7px;padding:10px 14px;font-size:11px;color:#3fb950;margin:8px 0;display:flex;gap:7px;align-items:flex-start}
+    .warn{background:rgba(158,106,3,.08);border:1px solid rgba(210,153,34,.25);border-radius:7px;padding:10px 14px;font-size:11px;color:#d29922;margin:8px 0;display:flex;gap:7px;align-items:flex-start}
+    .danger{background:rgba(248,81,73,.06);border:1px solid rgba(248,81,73,.2);border-radius:7px;padding:10px 14px;font-size:11px;color:#f85149;margin:8px 0}
+    /* BOOKMARKLET */
+    .bookmarklet{
+      display:inline-flex;align-items:center;gap:7px;
+      padding:10px 18px;border-radius:8px;
+      background:linear-gradient(135deg,#d29922,#9e6a03);
+      color:#fff;font-family:'JetBrains Mono',monospace;
+      font-size:11px;font-weight:700;cursor:grab;
+      text-decoration:none;border:1px solid rgba(210,153,34,.5);
+      transition:all .2s;user-select:none;
+      box-shadow:0 2px 12px rgba(210,153,34,.25);
+    }
+    .bookmarklet:hover{box-shadow:0 4px 20px rgba(210,153,34,.5);transform:translateY(-1px)}
+    /* DASHBOARD LINK */
+    .dashboard-link{
+      display:flex;align-items:center;gap:12px;
+      background:linear-gradient(135deg,#0d1f3c,#0d1117);
+      border:1px solid rgba(88,166,255,.3);border-radius:10px;
+      padding:16px 20px;margin-top:24px;text-decoration:none;
+      transition:all .2s;position:relative;overflow:hidden;
+    }
+    .dashboard-link::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 0% 50%,rgba(31,111,235,.1),transparent);pointer-events:none}
+    .dashboard-link:hover{border-color:#58a6ff;box-shadow:0 0 20px rgba(88,166,255,.15);transform:translateY(-1px)}
+    .dashboard-link span{color:#58a6ff;font-weight:700;font-size:14px}
+    .dashboard-link small{color:var(--text3);font-size:11px;font-family:'JetBrains Mono',monospace}
+    /* TABLE */
+    .container{max-width:860px}
+    table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+    th{text-align:left;padding:8px 12px;background:var(--bg3);color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+    td{padding:8px 12px;border-top:1px solid rgba(48,54,61,.5);color:var(--text);vertical-align:middle}
+    tr:hover td{background:rgba(88,166,255,.03)}
+    .status-ok{color:#3fb950;font-weight:600}
+    .status-partial{color:#d29922;font-weight:600}
+    hr{border:none;border-top:1px solid var(--border);margin:18px 0}
+    /* STEP LIST */
+    .step-list{counter-reset:steps;list-style:none;padding:0;margin:0}
+    .step-list li{
+      counter-increment:steps;display:flex;gap:12px;
+      align-items:flex-start;margin-bottom:12px;
+      font-size:12px;color:var(--text2);line-height:1.7;
+    }
+    .step-list li::before{
+      content:counter(steps);
+      background:linear-gradient(135deg,var(--bg3),var(--bg2));
+      border:1px solid var(--border);color:var(--text2);
+      border-radius:50%;width:22px;height:22px;min-width:22px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:10px;font-weight:800;flex-shrink:0;margin-top:2px;
+    }
+</style>
+</head>
+<body>
+<!-- ══ HERO ══ -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <img src="flowguard-icon.svg" class="hero-logo" alt="FlowGuard" style="width:72px;height:72px;object-fit:contain;filter:drop-shadow(0 0 12px rgba(0,200,255,0.4))">
+      <div class="hero-brand">
+        <div class="hero-title" style="font-family:'Inter','Segoe UI',sans-serif;font-size:28px;font-weight:900;letter-spacing:2px;text-transform:uppercase;line-height:1">
+          <span style="background:linear-gradient(135deg,#58a6ff,#00c8ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">FLOW</span><span style="color:#e6edf3;font-weight:900">GARD</span>
+        </div>
+        <div class="hero-sub">Universal Debugger &amp; Observability Hub</div>
+      </div>
+      <div class="hub-status" id="hubStatus">
+        <span class="hub-dot" id="hubDot"></span>
+        <span id="hubLabel">Checking hub…</span>
+      </div>
+    </div>
+    <p class="hero-desc">Inject the FlowGuard agent into <b>any app, any platform, any language</b> — errors, crashes, API calls and performance data stream live into your dashboard.</p>
+    <div class="hero-badges">
+      <span class="hbadge hbadge-blue">🌐 Web / HTML</span>
+      <span class="hbadge hbadge-green">🤖 Android APK</span>
+      <span class="hbadge hbadge-blue">🧩 Extension</span>
+      <span class="hbadge hbadge-orange">⚙ Backend</span>
+      <span class="hbadge hbadge-blue">⚛ React / Next.js</span>
+      <span class="hbadge hbadge-orange">🔌 Any Language</span>
+    </div>
+  </div>
+</div>
+
+<div class="page-body">
+
+  <!-- tab nav -->
+  <div class="tab-nav">
+    <button class="tab-btn web active" data-tab="web">🌐 Web / HTML</button>
+    <button class="tab-btn android" data-tab="android">🤖 Android APK</button>
+    <button class="tab-btn ext" data-tab="ext">🧩 Extension</button>
+    <button class="tab-btn backend" data-tab="backend">⚙ Backend / Server</button>
+    <button class="tab-btn react" data-tab="react">⚛ React / Next.js</button>
+    <button class="tab-btn" data-tab="any">🔌 Any Language</button>
+  </div>
+
+  <!-- ═══ WEB / HTML ═══ -->
+  <div class="tab-panel active" id="tab-web">
+    <div class="card">
+      <h2>🌐 Web / HTML — All Frameworks <span class="badge badge-web">Browser</span></h2>
+
+      <div class="method">
+        <div class="num">1</div>
+        <div class="method-body">
+          <h3>Paste before &lt;/body&gt; (simplest, works everywhere)</h3>
+          <p>React, Vue, Angular, Svelte, vanilla HTML — any page.</p>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'s1')">Copy</button><pre id="s1">&lt;!-- FlowGuard Agent — monitors errors and performance --&gt;
+&lt;script src="__HUB__/agent/flowguard-agent.js"
+        onerror="console.warn('[FlowGuard] Hub not running at __HUB__')"&gt;
+&lt;/script&gt;</pre></div>
+          <p class="tip">✅ SimOS (localhost:5173) — already injected</p>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">2</div>
+        <div class="method-body">
+          <h3>Vite project — auto-inject via plugin (zero HTML changes)</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'s2')">Copy</button><pre id="s2">// vite.config.ts
+import { flowguardVitePlugin } from '../flowguard/agent/flowguard-vite-plugin.js';
+export default defineConfig({
+  plugins: [
+    flowguardVitePlugin({ hub: '__HUB__', source: 'my-vite-app' }),
+  ]
+});</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">3</div>
+        <div class="method-body">
+          <h3>🔖 Bookmarklet — inject into ANY page (Vercel, staging, prod)</h3>
+          <p>Drag to bookmarks bar → click on any page to inject instantly:</p>
+          <a class="bookmarklet" id="bookmarkletBtn" draggable="true" href="#">🛡 Inject FlowGuard</a>
+          <p style="margin-top:10px;font-size:11px;color:#484f58">Or paste in browser DevTools console:</p>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'s3')">Copy</button><pre id="s3">var s=document.createElement('script');s.src='__HUB__/agent/flowguard-agent.js';document.head.appendChild(s)</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">4</div>
+        <div class="method-body">
+          <h3>webpack — inject via HtmlWebpackPlugin</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'s4')">Copy</button><pre id="s4">// webpack.config.js
+new HtmlWebpackPlugin({
+  templateParameters: {
+    flowguardScript: '&lt;script src="__HUB__/agent/flowguard-agent.js"&gt;&lt;/script&gt;'
+  }
+})
+// In your HTML template: &lt;%= flowguardScript %&gt;</pre></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ANDROID APK ═══ -->
+  <div class="tab-panel" id="tab-android">
+    <div class="card">
+      <h2>🤖 Android APK Monitoring <span class="badge badge-android">Android</span></h2>
+      <div class="warn">⚠ Find your PC's local IP first: run <code>ipconfig</code> (Windows) → look for "IPv4 Address" (e.g. 192.168.1.100). Replace <code>YOUR_PC_IP</code> everywhere below. Device must be on the same WiFi.</div>
+    </div>
+
+    <div class="card">
+      <h2>Method A — Frida (any APK, no source needed) <span class="badge badge-android">Most Powerful</span></h2>
+      <ol class="step-list">
+        <li>Install Frida on PC: <code>pip install frida-tools</code></li>
+        <li>Push frida-server to device via ADB (download from <code>github.com/frida/frida/releases</code>)</li>
+        <li>Start frida-server on device: <code>adb shell su -c "/data/local/tmp/frida-server &"</code></li>
+        <li>Download the FlowGuard Frida script: <a href="__HUB__/agent/flowguard-frida.js" style="color:#58a6ff">__HUB__/agent/flowguard-frida.js</a></li>
+        <li>Edit the script: set <code>HUB_IP = 'YOUR_PC_IP'</code></li>
+        <li>Run: <code>frida -U -n com.your.package -l flowguard-frida.js</code></li>
+      </ol>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa1')">Copy</button><pre id="sa1"># Full setup — one-liner sequence
+pip install frida-tools
+adb push frida-server /data/local/tmp/
+adb shell chmod 777 /data/local/tmp/frida-server
+adb shell su -c "/data/local/tmp/frida-server &"
+# Download FlowGuard Frida script
+curl -o flowguard-frida.js __HUB__/agent/flowguard-frida.js
+# Edit HUB_IP in flowguard-frida.js, then:
+frida -U -n com.your.app -l flowguard-frida.js</pre></div>
+      <p class="tip">✅ Captures: WebView JS errors, native Log.e/Log.w, app crashes, OkHttp network calls</p>
+    </div>
+
+    <div class="card">
+      <h2>Method B — WebView (if you have source) <span class="badge badge-android">Kotlin / Java</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa2')">Copy</button><pre id="sa2">// Kotlin — add to your Activity or Fragment
+webView.settings.javaScriptEnabled = true
+webView.webViewClient = object : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String) {
+        val script = """
+            var s = document.createElement('script');
+            s.src = 'http://YOUR_PC_IP:3800/agent/flowguard-agent.js';
+            document.head.appendChild(s);
+        """.trimIndent()
+        view.evaluateJavascript(script, null)
+    }
+}</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Method C — React Native <span class="badge badge-android">RN / Expo</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa3')">Copy</button><pre id="sa3">// In your WebView component (if using react-native-webview):
+import { WebView } from 'react-native-webview';
+
+const INJECT_JS = `
+  var s = document.createElement('script');
+  s.src = 'http://YOUR_PC_IP:3800/agent/flowguard-agent.js';
+  document.head.appendChild(s);
+`;
+
+&lt;WebView
+  source={{ uri: 'https://your-app.com' }}
+  injectedJavaScript={INJECT_JS}
+  onMessage={(e) => console.log('FG:', e.nativeEvent.data)}
+/&gt;
+
+// For native JS errors (without WebView), add to App.tsx:
+import { ErrorUtils } from 'react-native';
+const originalHandler = ErrorUtils.getGlobalHandler();
+ErrorUtils.setGlobalHandler((error, isFatal) => {
+  fetch('http://YOUR_PC_IP:3800/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([{
+      type: 'error', severity: isFatal ? 'critical' : 'error',
+      message: '[RN] ' + error.message,
+      stack: error.stack?.slice(0, 2000),
+      source: 'react-native', session_id: 'rn-' + Date.now(),
+      timestamp: Date.now(), context: { route: '<app>', title: 'React Native' }
+    }])
+  }).catch(() => {});
+  originalHandler(error, isFatal);
+});</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Method D — Native Android crash reporter <span class="badge badge-android">Kotlin</span></h2>
+      <p style="font-size:12px;color:#8b949e;margin-bottom:10px">Add to your <code>Application.kt</code> class — captures ALL native crashes and sends them to FlowGuard.</p>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa4')">Copy</button><pre id="sa4">// Application.kt — paste in onCreate()
+val hubUrl    = "http://YOUR_PC_IP:3800/ingest"
+val sessionId = "android-" + android.os.Build.MODEL.replace(" ", "-")
+
+Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+    runCatching {
+        val body = """[{"type":"error","severity":"critical",
+            "session_id":"$sessionId","source":"android-native",
+            "message":"[Crash] ${throwable.message}",
+            "stack":${throwable.stackTraceToString().take(2000)
+                        .let{'"'+it.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n")+'"'}},
+            "timestamp":${System.currentTimeMillis()},
+            "context":{"route":"&lt;android&gt;","title":"$packageName"}}]"""
+        val conn = java.net.URL(hubUrl).openConnection() as java.net.HttpURLConnection
+        conn.apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 3000
+            setRequestProperty("Content-Type","application/json")
+            outputStream.write(body.toByteArray()); responseCode
+        }
+    }
+    // Rethrow to default handler (shows crash dialog)
+    android.os.Process.killProcess(android.os.Process.myPid())
+}</pre></div>
+    </div>
+
+  </div>
+
+  <!-- ═══ BROWSER EXTENSION ═══ -->
+  <div class="tab-panel" id="tab-ext">
+    <div class="card">
+      <h2>🧩 Browser Extension Monitoring <span class="badge badge-ext">Extension</span></h2>
+      <div class="warn">⚠ Extensions run in a privileged context. Because of CORS restrictions, the agent must be bundled — you cannot load it from a remote URL. Download and include locally.</div>
+    </div>
+
+    <div class="card">
+      <h2>Method A — Content Script injection (monitors any page the extension runs on)</h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'se1')">Copy</button><pre id="se1">// manifest.json (Manifest V3)
+{
+  "manifest_version": 3,
+  "name": "My Extension + FlowGuard",
+  "permissions": ["scripting", "activeTab"],
+  "content_scripts": [{
+    "matches": ["&lt;all_urls&gt;"],
+    "js": ["flowguard-agent.js", "content.js"],
+    "run_at": "document_start"
+  }],
+  "web_accessible_resources": [{
+    "resources": ["flowguard-agent.js"],
+    "matches": ["&lt;all_urls&gt;"]
+  }]
+}
+
+// Download the agent and save as flowguard-agent.js in your extension folder:
+// __HUB__/agent/flowguard-agent.js</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Method B — Monitor the extension's background service worker</h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'se2')">Copy</button><pre id="se2">// background.js (service worker)
+// Paste at the TOP of your background.js
+
+const FG_HUB = '__HUB__';
+const FG_SESSION = 'ext-bg-' + Date.now();
+
+self.addEventListener('error', (event) => {
+  fetch(FG_HUB + '/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([{
+      type: 'error', severity: 'error',
+      message: '[BG Worker] ' + event.message,
+      stack: event.error?.stack || null,
+      session_id: FG_SESSION, source: 'extension-bg',
+      timestamp: Date.now(), context: { route: '&lt;background&gt;', title: 'Extension' }
+    }])
+  }).catch(() => {});
+});
+
+self.addEventListener('unhandledrejection', (event) => {
+  fetch(FG_HUB + '/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([{
+      type: 'error', severity: 'error',
+      message: '[BG Promise] ' + String(event.reason),
+      session_id: FG_SESSION, source: 'extension-bg',
+      timestamp: Date.now(), context: { route: '&lt;background&gt;', title: 'Extension' }
+    }])
+  }).catch(() => {});
+});</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Method C — Monitor Extension popup / options page</h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'se3')">Copy</button><pre id="se3">&lt;!-- popup.html or options.html --&gt;
+&lt;!-- Add BEFORE your popup.js script tag: --&gt;
+&lt;script src="flowguard-agent.js"&gt;&lt;/script&gt;
+&lt;script src="popup.js"&gt;&lt;/script&gt;</pre></div>
+    </div>
+  </div>
+
+  <!-- ═══ BACKEND / SERVER ═══ -->
+  <div class="tab-panel" id="tab-backend">
+    <div class="card">
+      <h2>⚙ Backend / Server-Side Monitoring <span class="badge badge-backend">Server</span></h2>
+      <p style="font-size:12px;color:#8b949e;margin-bottom:0">The Node.js agent patches <code>console.error</code>, catches <code>uncaughtException</code> + <code>unhandledRejection</code>, and sends memory/CPU health every 30s.<br>For other languages, use the universal HTTP ingest API.</p>
+    </div>
+
+    <div class="card">
+      <h2>Node.js / Express <span class="badge badge-backend">Node</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sb1')">Copy</button><pre id="sb1">// ← ADD AS VERY FIRST LINE of server entry (app.js, index.js, server.js)
+require('./flowguard-node')({ hub: '__HUB__', source: 'my-node-server' });
+
+// OR download and save locally:
+// curl -o flowguard-node.js __HUB__/agent/flowguard-node.js
+// Then: require('./flowguard-node')({ hub: '__HUB__', source: 'my-server' });
+
+// FlowGuard Hub itself uses this — self-monitoring ✅</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Python (Flask / FastAPI / Django) <span class="badge badge-backend">Python</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sb2')">Copy</button><pre id="sb2">import sys, traceback, requests, time, threading
+
+FG_HUB = '__HUB__'
+FG_SESSION = 'python-' + str(int(time.time()))
+
+def fg_send(events):
+    try:
+        requests.post(FG_HUB + '/ingest', json=events, timeout=3)
+    except Exception:
+        pass
+
+# Patch sys.excepthook for all uncaught exceptions
+_orig_excepthook = sys.excepthook
+def fg_excepthook(exc_type, exc_value, exc_tb):
+    fg_send([{
+        'type': 'error', 'severity': 'critical',
+        'session_id': FG_SESSION, 'source': 'python',
+        'message': f'[Uncaught] {exc_type.__name__}: {exc_value}',
+        'stack': ''.join(traceback.format_tb(exc_tb))[:2000],
+        'timestamp': int(time.time() * 1000),
+        'context': {'route': '&lt;server&gt;', 'title': 'Python'},
+    }])
+    _orig_excepthook(exc_type, exc_value, exc_tb)
+sys.excepthook = fg_excepthook
+
+# Flask middleware — inject into any HTML response
+from flask import Flask, request, Response
+app = Flask(__name__)
+
+@app.after_request
+def inject_fg_agent(response):
+    if 'text/html' in response.content_type:
+        script = b'&lt;script src="__HUB__/agent/flowguard-agent.js"&gt;&lt;/script&gt;'
+        response.data = response.data.replace(b'&lt;/body&gt;', script + b'&lt;/body&gt;')
+    return response</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>PHP <span class="badge badge-backend">PHP</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sb3')">Copy</button><pre id="sb3">&lt;?php
+// Add to your functions.php (WordPress) or layout file
+
+// Inject agent into HTML output
+function flowguard_inject() {
+    echo '&lt;script src="__HUB__/agent/flowguard-agent.js"&gt;&lt;/script&gt;';
+}
+add_action('wp_footer', 'flowguard_inject');  // WordPress
+
+// ── OR: Send PHP errors to FlowGuard ──
+function flowguard_send_error($severity, $message, $stack = null) {
+    $payload = json_encode([[
+        'type' =&gt; 'error', 'severity' =&gt; $severity,
+        'message' =&gt; $message, 'stack' =&gt; $stack,
+        'session_id' =&gt; 'php-' . gethostname(),
+        'source' =&gt; 'php', 'timestamp' =&gt; round(microtime(true) * 1000),
+        'context' =&gt; ['route' =&gt; ($_SERVER['REQUEST_URI'] ?? '/'), 'title' =&gt; 'PHP'],
+    ]]);
+    $ch = curl_init('__HUB__/ingest');
+    curl_setopt_array($ch, [
+        CURLOPT_POST =&gt; true, CURLOPT_POSTFIELDS =&gt; $payload,
+        CURLOPT_HTTPHEADER =&gt; ['Content-Type: application/json'],
+        CURLOPT_TIMEOUT =&gt; 2, CURLOPT_RETURNTRANSFER =&gt; true,
+    ]);
+    curl_exec($ch); curl_close($ch);
+}
+set_error_handler(function($errno, $errstr, $errfile, $errline) {
+    flowguard_send_error('error', "[$errfile:$errline] $errstr");
+});
+register_shutdown_function(function() {
+    $e = error_get_last();
+    if ($e &amp;&amp; in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR])) {
+        flowguard_send_error('critical', "[Fatal] {$e['message']} in {$e['file']}:{$e['line']}");
+    }
+});</pre></div>
+    </div>
+
+    <div class="card">
+      <h2>Ruby on Rails <span class="badge badge-backend">Ruby</span></h2>
+      <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sb4')">Copy</button><pre id="sb4"># application_controller.rb
+after_action :inject_flowguard
+
+def inject_flowguard
+  return unless response.content_type&amp;.include?('text/html')
+  script = '&lt;script src="__HUB__/agent/flowguard-agent.js"&gt;&lt;/script&gt;'
+  response.body = response.body.gsub('&lt;/body&gt;', "#{script}&lt;/body&gt;")
+end
+
+# config/initializers/flowguard.rb — catch Rails errors
+Rails.application.config.exceptions_app = lambda do |env|
+  exception = env['action_dispatch.exception']
+  Thread.new do
+    Net::HTTP.post(
+      URI('__HUB__/ingest'),
+      [{ type: 'error', severity: 'critical',
+         message: "[Rails] #{exception&amp;.message}",
+         stack: exception&amp;.backtrace&amp;.first(20)&amp;.join("\n"),
+         session_id: 'rails-server', source: 'ruby',
+         timestamp: (Time.now.to_f * 1000).to_i,
+         context: { route: env['PATH_INFO'], title: 'Rails' }
+      }].to_json,
+      'Content-Type' =&gt; 'application/json'
+    )
+  end
+  ActionDispatch::PublicExceptions.new(Rails.public_path).call(env)
+end</pre></div>
+    </div>
+  </div>
+
+  <!-- ═══ REACT / NEXT.JS ═══ -->
+  <div class="tab-panel" id="tab-react">
+    <div class="card">
+      <h2>⚛ React / Next.js <span class="badge badge-react">React</span></h2>
+
+      <div class="method">
+        <div class="num">1</div>
+        <div class="method-body">
+          <h3>React Error Boundary (component crash catcher)</h3>
+          <p>Catches render errors with full component tree context.</p>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sr1')">Copy</button><pre id="sr1">// App.tsx or _app.tsx
+import { FlowGuardBoundary } from '__HUB__/agent/flowguard-react.js';
+
+export default function App({ Component, pageProps }) {
+  return (
+    &lt;FlowGuardBoundary name="App" hub="__HUB__"&gt;
+      &lt;Component {...pageProps} /&gt;
+    &lt;/FlowGuardBoundary&gt;
+  );
+}</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">2</div>
+        <div class="method-body">
+          <h3>Next.js — inject in _document.tsx</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sr2')">Copy</button><pre id="sr2">// pages/_document.tsx
+import { Html, Head, Main, NextScript } from 'next/document'
+export default function Document() {
+  return (
+    &lt;Html&gt;
+      &lt;Head /&gt;
+      &lt;body&gt;
+        &lt;Main /&gt;
+        &lt;NextScript /&gt;
+        &lt;script src="__HUB__/agent/flowguard-agent.js" /&gt;
+      &lt;/body&gt;
+    &lt;/Html&gt;
+  )
+}</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">3</div>
+        <div class="method-body">
+          <h3>Create React App — add to public/index.html</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sr3')">Copy</button><pre id="sr3">&lt;!-- public/index.html — before &lt;/body&gt; --&gt;
+&lt;script src="__HUB__/agent/flowguard-agent.js"&gt;&lt;/script&gt;</pre></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ANY LANGUAGE ═══ -->
+  <div class="tab-panel" id="tab-any">
+    <div class="card">
+      <h2>🔌 Universal HTTP Ingest — Any Language <span class="badge badge-any">Universal</span></h2>
+      <p style="font-size:12px;color:#8b949e;margin-bottom:14px">FlowGuard's ingest API accepts plain JSON over HTTP. Send events from <b>any language, any platform</b> — Go, Rust, Swift, C#, Dart, anything.</p>
+
+      <div class="method">
+        <div class="num">1</div>
+        <div class="method-body">
+          <h3>API endpoint</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa_api')">Copy</button><pre id="sa_api">POST __HUB__/ingest
+Content-Type: application/json
+
+[
+  {
+    "type":       "error",           // error | api | click | perf | worker | memory
+    "severity":   "critical",        // critical | error | warn | info | debug
+    "message":    "Something broke", // required — short description
+    "stack":      "at foo() ...",    // optional — stack trace
+    "session_id": "my-app-123",      // group related events
+    "source":     "my-language",     // label shown in dashboard
+    "timestamp":  1712600000000,     // ms since epoch (Date.now())
+    "context": {
+      "route": "/dashboard",         // current page/route
+      "title": "My App"             // page title
+    },
+    "tags":  ["my-app", "critical"],
+    "data":  { "any": "extra data" }
+  }
+]</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">2</div>
+        <div class="method-body">
+          <h3>Go</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa_go')">Copy</button><pre id="sa_go">package main
+import ("bytes";"encoding/json";"net/http";"time")
+
+const fgHub = "__HUB__"
+const fgSession = "go-server"
+
+func fgSend(severity, message string) {
+    events := []map[string]interface{}{{
+        "type": "error", "severity": severity,
+        "message": message, "session_id": fgSession,
+        "source": "go", "timestamp": time.Now().UnixMilli(),
+        "context": map[string]string{"route": "/", "title": "Go App"},
+    }}
+    b, _ := json.Marshal(events)
+    http.Post(fgHub+"/ingest", "application/json", bytes.NewReader(b))
+}
+
+// Usage: fgSend("error", "Something went wrong")</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">3</div>
+        <div class="method-body">
+          <h3>C# / .NET</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa_cs')">Copy</button><pre id="sa_cs">using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+
+var client = new HttpClient();
+AppDomain.CurrentDomain.UnhandledException += (sender, e) =&gt; {
+    var ex = e.ExceptionObject as Exception;
+    var body = JsonSerializer.Serialize(new[] { new {
+        type = "error", severity = "critical",
+        message = $"[Unhandled] {ex?.Message}",
+        stack = ex?.StackTrace?[..Math.Min(2000, ex.StackTrace?.Length ?? 0)],
+        session_id = "dotnet-server", source = "csharp",
+        timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        context = new { route = "/", title = ".NET App" }
+    }});
+    client.PostAsync("__HUB__/ingest",
+        new StringContent(body, Encoding.UTF8, "application/json")).Wait();
+};</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">4</div>
+        <div class="method-body">
+          <h3>Swift / iOS</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa_swift')">Copy</button><pre id="sa_swift">// AppDelegate.swift or App.swift
+// Add FlowGuard crash handler in applicationDidFinishLaunching
+NSSetUncaughtExceptionHandler { exception in
+    let body: [[String: Any]] = [[
+        "type": "error", "severity": "critical",
+        "message": "[iOS Crash] \(exception.name): \(exception.reason ?? \"\")",
+        "stack": exception.callStackSymbols.prefix(20).joined(separator: "\n"),
+        "session_id": "ios-\(UIDevice.current.name.replacingOccurrences(of:" ",with:"-"))",
+        "source": "swift-ios", "timestamp": Int64(Date().timeIntervalSince1970 * 1000),
+        "context": ["route": "&lt;app&gt;", "title": Bundle.main.bundleIdentifier ?? "iOS App"]
+    ]]
+    guard let data = try? JSONSerialization.data(withJSONObject: body),
+          let url = URL(string: "http://YOUR_PC_IP:3800/ingest") else { return }
+    var req = URLRequest(url: url)
+    req.httpMethod = "POST"; req.httpBody = data
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    URLSession.shared.dataTask(with: req).resume()
+}</pre></div>
+        </div>
+      </div>
+
+      <div class="method">
+        <div class="num">5</div>
+        <div class="method-body">
+          <h3>Dart / Flutter</h3>
+          <div class="pre-wrapper"><button class="copy-btn" onclick="cp(this,'sa_dart')">Copy</button><pre id="sa_dart">// main.dart — wrap runApp with FlutterError handling
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+const fgHub = '__HUB__';
+const fgSession = 'flutter-app';
+
+Future&lt;void&gt; fgSend(String severity, String message, {String? stack}) async {
+  try {
+    await http.post(Uri.parse('$fgHub/ingest'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode([{
+          'type': 'error', 'severity': severity, 'message': message,
+          'stack': stack, 'session_id': fgSession, 'source': 'flutter',
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+          'context': {'route': '/', 'title': 'Flutter App'},
+        }]));
+  } catch (_) {} // never crash the app
+}
+
+void main() {
+  FlutterError.onError = (details) {
+    fgSend('error', '[Flutter] ${details.exceptionAsString()}',
+           stack: details.stack.toString().substring(0, 2000));
+    FlutterError.presentError(details);
+  };
+  runApp(const MyApp());
+}</pre></div>
+        </div>
+      </div>
+
+      <h3 style="font-size:12px;color:#8b949e;margin:16px 0 10px">Summary — what every inject method supports</h3>
+      <table>
+        <tr><th>Platform</th><th>JS Errors</th><th>Network</th><th>Native Crashes</th><th>Method</th></tr>
+        <tr><td>Web / HTML</td><td class="status-ok">✅</td><td class="status-ok">✅</td><td>—</td><td>Script tag / bookmarklet</td></tr>
+        <tr><td>Android APK (any)</td><td class="status-ok">✅</td><td class="status-ok">✅ OkHttp</td><td class="status-ok">✅</td><td>Frida</td></tr>
+        <tr><td>Android APK (source)</td><td class="status-ok">✅</td><td class="status-partial">⚠ manual</td><td class="status-ok">✅</td><td>Kotlin/Java</td></tr>
+        <tr><td>React Native</td><td class="status-ok">✅</td><td class="status-partial">⚠ manual</td><td class="status-ok">✅</td><td>ErrorUtils</td></tr>
+        <tr><td>iOS / Swift</td><td>—</td><td>—</td><td class="status-ok">✅</td><td>NSSetUncaughtExceptionHandler</td></tr>
+        <tr><td>Flutter</td><td class="status-ok">✅</td><td class="status-partial">⚠ manual</td><td class="status-ok">✅</td><td>FlutterError.onError</td></tr>
+        <tr><td>Browser Extension</td><td class="status-ok">✅</td><td class="status-partial">⚠ bg only</td><td>—</td><td>Content script</td></tr>
+        <tr><td>Node.js</td><td>—</td><td>—</td><td class="status-ok">✅</td><td>flowguard-node.js</td></tr>
+        <tr><td>Python</td><td>—</td><td>—</td><td class="status-ok">✅</td><td>sys.excepthook</td></tr>
+        <tr><td>PHP</td><td class="status-partial">⚠ via HTML</td><td>—</td><td class="status-ok">✅</td><td>set_error_handler</td></tr>
+        <tr><td>Go / Rust / C# / Any</td><td>—</td><td>—</td><td class="status-ok">✅ via HTTP</td><td>HTTP POST</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Dashboard link -->
+  <a class="dashboard-link" href="__HUB__" target="_blank">
+    <div style="font-size:28px">🛡</div>
+    <div>
+      <span>Open FlowGuard Dashboard →</span><br>
+      <small id="dashUrl">__HUB__</small>
+    </div>
+  </a>
+</div>
+</div><!-- /page-body -->
+
+<script>
+  const HUB = window.location.origin;
+
+  // Replace __HUB__ with actual URL
+  document.querySelectorAll('pre, code, a, p, li, td, small').forEach(el => {
+    if (el.innerHTML) el.innerHTML = el.innerHTML.replace(/__HUB__/g, HUB);
+    if (el.href)      el.href      = el.href.replace('__HUB__', HUB);
+  });
+
+  // Bookmarklet
+  const bl = `javascript:(function(){var s=document.createElement('script');s.src='${HUB}/agent/flowguard-agent.js';document.head.appendChild(s);alert('FlowGuard injected! Open ${HUB} to see events.');})();`;
+  const bmBtn = document.getElementById('bookmarkletBtn');
+  if (bmBtn) bmBtn.href = bl;
+
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Copy buttons
+  window.cp = function(btn, id) {
+    const el = document.getElementById(id);
+    const text = (el?.innerText || '').replace(/__HUB__/g, HUB);
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '✓ Copied!'; btn.style.color = '#3fb950';
+      setTimeout(() => { btn.textContent = 'Copy'; btn.style.color = ''; }, 1800);
+    }).catch(() => { btn.textContent = 'Manual'; btn.style.color = '#d29922'; });
+  };
+
+  // Live hub status badge
+  (async function checkHub() {
+    const s = document.getElementById('hubStatus');
+    const l = document.getElementById('hubLabel');
+    try {
+      const r = await fetch(HUB + '/api/agent-brief', { signal: AbortSignal.timeout(3000) });
+      if (r.ok) {
+        s.classList.add('live');
+        l.textContent = 'Hub Online';
+      } else throw new Error();
+    } catch {
+      l.textContent = 'Hub Offline';
+    }
+  })();
+</script>
+</body>
+</html>

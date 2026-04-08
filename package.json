@@ -1,0 +1,62 @@
+{
+  "name": "flowguard",
+  "version": "1.0.0",
+  "description": "Universal Debugger App — Live error streaming, AI-powered fixes, and real-time observability for any app, IDE, or AI agent.",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "server": "node server/index.js",
+    "demo": "node test-panels.js",
+    "mcp": "node mcp-server.js",
+    "report": "node server/report-generator.js",
+    "adb": "node sdk/android/adb-bridge.js",
+    "explore": "node explorer/auto-explorer.js"
+  },
+  "bin": {
+    "flowguard": "./cli.js"
+  },
+  "keywords": [
+    "debugger",
+    "universal-debugger",
+    "debug-terminal",
+    "live-debugging",
+    "error-tracker",
+    "crash-reporter",
+    "ai-debugging",
+    "open-source-debugger",
+    "debug-dashboard",
+    "flowguard",
+    "websocket-debug",
+    "ide-debugger",
+    "app-debugger",
+    "agent-debugger",
+    "real-time-monitor",
+    "observability"
+  ],
+  "homepage": "https://github.com/yourusername/flowguard#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/flowguard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/flowguard/issues"
+  },
+  "author": "FlowGard Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "chalk": "4.1.2",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "open": "8.4.2",
+    "pixelmatch": "^5.3.0",
+    "playwright": "^1.42.1",
+    "pngjs": "^7.0.0",
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

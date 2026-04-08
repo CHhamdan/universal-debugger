@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlowGuard — Dev Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dashboard.css?v=20260409c">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+<body>
+<!-- ═══ TITLE BAR (VS Code style) ═══ -->
+<div class="titlebar">
+  <div class="titlebar-left">
+    <img src="flowguard-icon.svg" class="titlebar-logo-img" alt="FlowGuard" title="FlowGuard — Universal Debugger App" style="height:30px;width:auto;object-fit:contain">
+    <span class="titlebar-brand"><span class="brand-flow">FLOW</span><span class="brand-gard">GARD</span></span>
+    <span class="titlebar-sep">—</span>
+    <span class="titlebar-file">Dev Terminal</span>
+  </div>
+  <div class="titlebar-center">
+    <div class="conn-badge" id="connBadge">
+      <span class="conn-dot" id="statusDot"></span>
+      <span class="conn-label" id="statusText">Connecting…</span>
+    </div>
+  </div>
+  <div class="titlebar-right">
+    <div class="stat-chip" id="chipErrors" title="Errors"><span class="chip-dot" id="dotErrors"></span><b id="statErrors">0</b></div>
+    <div class="stat-chip" id="chipWarns"  title="Warnings"><span class="chip-dot" id="dotWarns"></span><b id="statWarns">0</b></div>
+    <div class="stat-chip" id="chipApis"   title="API Calls"><span class="chip-dot" id="dotApis"></span><b id="statApis">0</b></div>
+    <div class="stat-chip" id="chipEvents" title="Events"><span class="chip-dot" id="dotEvents"></span><b id="statEvents">0</b></div>
+    <div class="stat-chip" id="chipLeaks"  title="Leaks"><span class="chip-dot" id="dotLeaks"></span><b id="statLeaks">0</b></div>
+    <div class="vdiv"></div>
+    <select id="sessionSelect" class="session-select" title="Select a recorded session to inspect"><option value="">▶ Live</option></select>
+    <button class="tb-btn" id="baselineBtn" title="Pin this session as your baseline for regression comparison">⭐ Baseline</button>
+    <div class="vdiv"></div>
+    <button class="tb-btn" id="exportBtn" title="Download all session events as a JSON file">⬇ JSON</button>
+    <button class="tb-btn" id="harExportBtn" title="Export network calls as HAR file">⬇ HAR</button>
+    <button class="tb-btn" id="playwrightBtn" title="Auto-generate a Playwright test .spec.js from this session's clicks and routes">🧪 Test</button>
+    <button class="tb-btn" id="themeToggleBtn" title="Toggle dark / light mode">☀ Light</button>
+    <a class="tb-btn" href="/inject" target="_blank" title="Open Injection Guide — how to add FlowGuard to any app (Web, Android, Extension, Backend)" style="background:linear-gradient(135deg,#1f6feb,#1158c7);color:#fff;border-color:#388bfd;text-decoration:none">💉 Inject</a>
+    <button class="tb-btn" id="aifixBtn" title="AI Fix — opens a full agent brief with all current errors and suggested fixes" style="background:linear-gradient(135deg,#7c3aed,#4c1d95);color:#fff;border-color:#7c3aed">🤖 AI Fix</button>
+    <button class="tb-btn accent" id="reportBtn" title="Generate a shareable HTML report for this session">📄 Report</button>
+  </div>
+</div>
+
+
+<!-- ═══ MAIN LAYOUT ═══ -->
+<div class="ide-layout">
+
+  <!-- ── SIDEBAR (Activity Bar) ── -->
+  <div class="activity-bar">
+    <div class="ab-item active" data-panel="terminal" title="Terminal — live event stream from your app">⬛<span class="ab-label">Terminal</span></div>
+    <div class="ab-item" data-panel="errors" title="Problems — grouped errors with AI fix suggestions"><span class="ab-icon" id="problemsIcon">⬛</span><span class="ab-badge" id="problemsBadge" style="display:none"></span><span class="ab-label">Problems</span></div>
+    <div class="ab-item" data-panel="network" title="Network — API call waterfall with response times">🌐<span class="ab-label">Network</span></div>
+    <div class="ab-item" data-panel="flow" title="Flow Graph — page navigation map from auto-explorer">🗺<span class="ab-label">Flow</span></div>
+    <div class="ab-item" data-panel="screens" title="Screenshots — captured pages + DOM snapshots">📸<span class="ab-label">Screens</span></div>
+    <div class="ab-item" data-panel="compare" title="Compare Sessions — side-by-side error diff between two sessions">⚖<span class="ab-label">Compare</span></div>
+    <div class="ab-item" data-panel="repl" title="Remote REPL — run JS in the connected browser in real time">⚡<span class="ab-label">REPL</span></div>
+    <div class="ab-item" data-panel="mocker" title="Network Mocker — intercept and fake API responses">🔀<span class="ab-label">Mocker</span></div>
+    <div class="ab-item" data-panel="memory" title="Memory — heap size and DOM node count over time">🧠<span class="ab-label">Memory</span></div>
+    <div class="ab-item" data-panel="apps" title="Connected Apps — see all apps sending events to FlowGuard">🔌<span class="ab-label">Apps</span></div>
+    <div class="ab-spacer"></div>
+    <div class="ab-item" id="clearBtn" title="Clear Terminal (Ctrl+L)">🗑<span class="ab-label">Clear</span></div>
+    <div class="ab-item" id="pauseBtn" title="Pause / Resume live stream (Ctrl+P)">⏸<span class="ab-label">Pause</span></div>
+  </div>
+
+  <!-- ── MAIN AREA ── -->
+  <div class="ide-main">
+
+    <!-- ── LEFT: TERMINAL ── -->
+    <div class="ide-terminal-pane" id="terminalPane">
+
+      <!-- Command Runner Bar -->
+      <div class="cmd-bar">
+        <span class="cmd-prompt">$</span>
+        <input class="cmd-input" id="cmdInput" placeholder="node app.js  |  npm run dev  |  python main.py  |  any command…" spellcheck="false" autocomplete="off">
+        <select class="cmd-cwd-select" id="cmdCwd" title="Working directory">
+          <option value="">cwd: project root</option>
+          <option value="C:/">C:/</option>
+        </select>
+        <button class="cmd-run-btn" id="cmdRunBtn">▶ Run</button>
+        <div class="proc-chips" id="runningProcs"></div>
+      </div>
+
+      <!-- SOURCE FILTER BAR + SPLIT VIEW TOGGLE -->
+      <div id="sourceFilterBar" style="display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--bg2);border-bottom:2px solid var(--border);flex-wrap:wrap;flex-shrink:0">
+        <span style="font-size:9px;color:#484f58;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-right:2px">Source:</span>
+        <button class="source-pill active" data-source="all" title="Show all sources"
+          style="font-size:10px;padding:2px 10px;border-radius:10px;border:1px solid var(--accent);background:linear-gradient(135deg,#1f6feb44,#1158c722);color:#58a6ff;font-weight:700;cursor:pointer">● All Sources</button>
+        <!-- dynamic pills injected by dashboard-features.js -->
+        <span style="flex:1"></span>
+        <button id="splitViewToggle"
+          title="⊞ Split View — watch SimOS and FlowGuard hub side-by-side simultaneously. Each pane has its own Pause and Clear button."
+          style="font-size:10px;padding:3px 12px;border-radius:6px;border:1px solid #388bfd44;background:linear-gradient(135deg,#1f6feb,#1158c7);color:#fff;font-weight:600;cursor:pointer;letter-spacing:.2px;box-shadow:0 0 8px rgba(31,111,235,.3)">⊞ Split View</button>
+      </div>
+
+      <!-- SPLIT VIEW CONTAINER (hidden by default, shown when Split View active) -->
+      <div id="splitViewContainer" style="display:none;flex-shrink:0"></div>
+
+      <!-- Filter bar (like VS Code Problems filter) -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="filter-tab active" data-filter="all">ALL</button>
+          <button class="filter-tab f-error" data-filter="error">ERR</button>
+          <button class="filter-tab f-warn" data-filter="warn">WRN</button>
+          <button class="filter-tab" data-filter="api">API</button>
+          <button class="filter-tab" data-filter="click">CLICK</button>
+          <button class="filter-tab" data-filter="route">ROUTE</button>
+          <button class="filter-tab" data-filter="perf">PERF</button>
+          <button class="filter-tab" data-filter="security">SEC</button>
+          <button class="filter-tab" data-filter="worker">WORK</button>
+          <button class="filter-tab" data-filter="a11y">A11Y</button>
+        </div>
+        <div class="filter-search-wrap">
+          <span class="search-icon">⌕</span>
+          <input class="filter-search" id="searchInput" placeholder="Filter output…" autocomplete="off" spellcheck="false">
+        </div>
+        <label class="autoscroll-label">
+          <input type="checkbox" id="autoScrollToggle" checked> Auto-scroll
+        </label>
+      </div>
+
+      <!-- Terminal output -->
+      <div class="terminal-body" id="terminal">
+        <div class="terminal-welcome">
+          <pre class="fg-ascii">
+  ███████╗██╗      ██████╗ ██╗    ██╗ ██████╗ ██╗   ██╗ █████╗ ██████╗ ██████╗
+  ██╔════╝██║     ██╔═══██╗██║    ██║██╔════╝ ██║   ██║██╔══██╗██╔══██╗██╔══██╗
+  █████╗  ██║     ██║   ██║██║ █╗ ██║██║  ███╗██║   ██║███████║██████╔╝██║  ██║
+  ██╔══╝  ██║     ██║   ██║██║███╗██║██║   ██║██║   ██║██╔══██║██╔══██╗██║  ██║
+  ██║     ███████╗╚██████╔╝╚███╔███╔╝╚██████╔╝╚██████╔╝██║  ██║██║  ██║██████╔╝
+  ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝  ╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝</pre>
+          <div class="welcome-text">Universal Debug Terminal v1.0 — Inject into any app:</div>
+          <div class="welcome-inject"><span class="inject-tag">&lt;script</span> <span class="inject-attr">src</span>=<span class="inject-val">"http://localhost:3800/agent/flowguard-agent.js"</span><span class="inject-tag">&gt;&lt;/script&gt;</span></div>
+          <div class="welcome-hint">Waiting for events… errors, clicks, API calls will appear here live.</div>
+        </div>
+      </div>
+
+      <!-- Status bar (like VS Code bottom bar) -->
+      <div class="status-bar">
+        <span class="sb-item" id="sbSource">⬣ web agent</span>
+        <span class="sb-sep">|</span>
+        <span class="sb-item" id="sbRoute">— no route</span>
+        <span class="sb-right">
+          <span class="sb-item">UTF-8</span>
+          <span class="sb-sep">|</span>
+          <span class="sb-item" id="sbTime">—</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: PANELS ── -->
+    <div class="ide-panels" id="idePanels">
+
+      <!-- ERRORS / PROBLEMS PANEL -->
+      <div class="panel-content active" id="panel-errors">
+        <div class="panel-header">
+          <span class="panel-title">🔴 Problems</span>
+          <span class="panel-hint">Click any error → AI fix → test in browser</span>
+        </div>
+        <!-- FLOW-02: Session Replay scrubber (shown only when a session is loaded) -->
+        <div class="replay-bar" id="replayBar" style="display:none">
+          <button class="replay-btn" id="replayPlayBtn" title="Play replay">▶</button>
+          <input type="range" id="replaySlider" min="0" max="100" value="0" class="replay-slider">
+          <span class="replay-ts" id="replayTs" style="font-size:11px;color:#484f58;min-width:80px;text-align:right">0 / 0</span>
+        </div>
+        <div class="error-list" id="errorList">
+          <div class="empty-state">No errors yet 🎉</div>
+        </div>
+      </div>
+
+      <!-- NETWORK WATERFALL -->
+      <div class="panel-content" id="panel-network">
+        <div class="panel-header"><span class="panel-title">🌐 Network</span></div>
+        <div class="waterfall-header">
+          <div>URL</div><div>Method</div><div>Status</div><div>Time</div><div>Waterfall</div>
+        </div>
+        <div class="waterfall-body" id="waterfall">
+          <div class="empty-state">No API calls yet</div>
+        </div>
+      </div>
+
+      <!-- FLOW GRAPH -->
+      <div class="panel-content" id="panel-flow">
+        <div class="panel-header">
+          <span class="panel-title">🗺 Flow Graph</span>
+          <button class="panel-btn" id="loadFlowBtn">↺ Load</button>
+          <span class="panel-hint" id="flowInfo">Run: npm run explore -- &lt;url&gt;</span>
+        </div>
+        <canvas id="flowCanvas" width="500" height="420"></canvas>
+      </div>
+
+      <!-- SCREENSHOTS -->
+      <div class="panel-content" id="panel-screens">
+        <div class="panel-header">
+          <span class="panel-title">📸 Screenshots</span>
+          <button class="panel-btn" id="loadScreensBtn">↺ Load</button>
+          <span class="panel-hint" id="screenshotCount"></span>
+        </div>
+        <div class="screenshot-grid" id="screenshotGrid">
+          <div class="empty-state">No screenshots yet</div>
+        </div>
+        <!-- FLOW-07: DOM Snapshots sub-panel -->
+        <div class="panel-header" style="border-top:1px solid var(--border);margin-top:4px">
+          <span class="panel-title" style="font-size:11px">🌐 DOM Snapshots</span>
+          <button class="panel-btn" id="loadSnapshotsBtn">↺ Load</button>
+          <span class="panel-hint" id="snapshotCount"></span>
+        </div>
+        <div class="snapshot-list" id="snapshotList">
+          <div class="empty-state" style="font-size:11px">Select a session then click ↺ Load</div>
+        </div>
+      </div>
+
+      <!-- COMPARE SESSIONS (DASH-02) -->
+      <!-- Pick two sessions, click Compare, see errors side-by-side -->
+      <div class="panel-content" id="panel-compare">
+        <div class="panel-header">
+          <span class="panel-title">⚖ Compare Sessions</span>
+          <span class="panel-hint">Pick two recorded sessions to find regressions</span>
+        </div>
+        <div class="compare-controls">
+          <div class="compare-col">
+            <label class="compare-label">Session A (before / baseline)</label>
+            <select id="compareSelA" class="session-select" style="width:100%"><option value="">— select session —</option></select>
+          </div>
+          <div class="compare-col">
+            <label class="compare-label">Session B (after / new build)</label>
+            <select id="compareSelB" class="session-select" style="width:100%"><option value="">— select session —</option></select>
+          </div>
+          <button class="panel-btn" id="compareRunBtn" style="align-self:flex-end;padding:5px 14px">▶ Run Comparison</button>
+        </div>
+        <div class="compare-hint">
+          <span>💡 Tip: errors marked</span>
+          <span class="badge badge-error" style="font-size:9px">NEW</span>
+          <span>appear only in Session B. Errors marked</span>
+          <span class="badge badge-warn" style="font-size:9px">FIXED</span>
+          <span>disappeared since Session A.</span>
+        </div>
+        <div class="compare-grid" id="compareGrid">
+          <div class="compare-pane">
+            <div class="compare-pane-header">Session A <span id="compareALabel" style="color:#484f58"></span></div>
+            <div id="compareListA" class="error-list"><div class="empty-state" style="font-size:11px">Select a session above</div></div>
+          </div>
+          <div class="compare-divider"></div>
+          <div class="compare-pane">
+            <div class="compare-pane-header">Session B <span id="compareBLabel" style="color:#484f58"></span></div>
+            <div id="compareListB" class="error-list"><div class="empty-state" style="font-size:11px">Select a session above</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REMOTE REPL -->
+      <div class="panel-content" id="panel-repl">
+        <div class="panel-header">
+          <span class="panel-title">⚡ Remote REPL</span>
+          <span class="panel-hint">Execute JS in the connected browser</span>
+        </div>
+        <div class="repl-output" id="replOutput">
+          <div class="repl-line info">FlowGuard REPL ready — type JS and press Enter</div>
+        </div>
+        <div class="repl-input-row">
+          <span class="repl-prompt">FG&nbsp;›</span>
+          <input class="repl-input" id="replInput" placeholder="document.title" spellcheck="false" autocomplete="off">
+          <button class="repl-run" id="replRunBtn">Run</button>
+        </div>
+      </div>
+
+      <!-- NETWORK MOCKER -->
+      <div class="panel-content" id="panel-mocker">
+        <div class="panel-header"><span class="panel-title">🔀 Network Mocker</span></div>
+        <div class="mocker-form">
+          <input class="mock-input" id="mockUrl" placeholder="URL pattern (e.g. /api/user)" spellcheck="false">
+          <select class="mock-select" id="mockStatus">
+            <option value="200">200 OK</option><option value="201">201 Created</option>
+            <option value="400">400 Bad Request</option><option value="401">401 Unauthorized</option>
+            <option value="403">403 Forbidden</option><option value="404">404 Not Found</option>
+            <option value="500">500 Error</option><option value="503">503 Unavailable</option>
+          </select>
+          <input class="mock-input small" id="mockDelay" placeholder="Delay ms" type="number" min="0" value="0">
+          <button class="panel-btn accent" id="addMockBtn">+ Add Rule</button>
+        </div>
+        <div class="mocker-body-row">
+          <textarea class="mock-body" id="mockBody" placeholder='Response body (JSON): {"ok":true}'></textarea>
+        </div>
+        <div class="mock-rules" id="mockRules">
+          <div class="empty-state">No mock rules. Add one above.</div>
+        </div>
+      </div>
+
+      <!-- MEMORY -->
+      <div class="panel-content" id="panel-memory">
+        <div class="panel-header"><span class="panel-title">🧠 Memory</span></div>
+        <div class="mem-stats">
+          <div class="mem-stat"><div class="mem-val" id="memHeap">—</div><div class="mem-key">Heap (MB)</div></div>
+          <div class="mem-stat"><div class="mem-val" id="memNodes">—</div><div class="mem-key">DOM Nodes</div></div>
+          <div class="mem-stat"><div class="mem-val" id="memRss">—</div><div class="mem-key">RSS (MB)</div></div>
+        </div>
+        <canvas id="memoryChart" width="460" height="200"></canvas>
+      </div>
+
+      <!-- CONNECTED APPS — shows every app sending events to FlowGuard -->
+      <!-- New devs: this is your "what's being monitored" overview -->
+      <div class="panel-content" id="panel-apps">
+        <div class="panel-header">
+          <span class="panel-title">🔌 Connected Apps</span>
+          <span class="panel-hint">Apps currently broadcasting to FlowGuard</span>
+          <button class="panel-btn" id="refreshAppsBtn" title="Refresh the list of connected apps">↺ Refresh</button>
+          <a class="panel-btn" href="/inject" target="_blank" title="Open the injection guide to add FlowGuard to a new app" style="text-decoration:none">➕ Add App</a>
+        </div>
+        <div id="appsList" style="padding:8px">
+          <div class="empty-state" style="font-size:11px">Loading connected apps…</div>
+        </div>
+        <div style="padding:8px 10px;border-top:1px solid var(--border);font-size:10px;color:var(--text3)">
+          💡 To monitor a new app: open <a href="/inject" target="_blank" style="color:var(--accent)">localhost:3800/inject</a> and follow the instructions.
+        </div>
+      </div>
+
+    </div><!-- /ide-panels -->
+  </div><!-- /ide-main -->
+</div><!-- /ide-layout -->
+
+<!-- ═══ INLINE AI FIX PANEL (slides in from right like Cursor) ═══ -->
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-panel-header">
+    <img src="flowguard-icon.svg" class="ai-panel-logo" alt="FlowGuard">
+    <div class="ai-panel-brand">
+      <span class="ai-panel-title">AI Fix Suggestion</span>
+      <span class="ai-panel-powered">FlowGuard Intelligence</span>
+    </div>
+    <span class="ai-model-badge">⚡ Auto</span>
+    <button class="ai-panel-close" id="aiCloseBtn">✕</button>
+  </div>
+  <div class="ai-error-ctx" id="aiErrorMsg"></div>
+  <div class="ai-fix-label">Suggested Fix:</div>
+  <pre class="ai-fix-body" id="aiFix">Analyzing…</pre>
+  <div class="ai-actions">
+    <button class="ai-btn ai-btn-copy" id="aiCopyBtn">📋 Copy Fix</button>
+    <button class="ai-btn ai-btn-test" id="aiTestReplBtn">⚡ Test in Browser</button>
+    <button class="ai-btn ai-btn-close" id="aiCloseBtnBottom">Dismiss</button>
+  </div>
+</div>
+<div class="ai-panel-backdrop" id="aiBackdrop"></div>
+
+<!-- ═══ LIGHTBOX ═══ -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-bg" id="lightboxBg"></div>
+  <div class="lightbox-content">
+    <button class="lightbox-close" id="lightboxClose">✕</button>
+    <img class="lightbox-img" id="lightboxImg" alt="">
+    <div class="lightbox-label" id="lightboxLabel"></div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="fg-toast" id="breadcrumbToast" style="display:none">
+  <div class="toast-header">🍞 Session Breadcrumbs <button id="toastClose">✕</button></div>
+  <div class="toast-body" id="toastBody"></div>
+</div>
+
+<script src="dashboard.js?v=20260408b"></script>
+<script src="dashboard-features.js?v=20260408b"></script>
+</body>
+</html>
